@@ -1,0 +1,4 @@
+MCA Final-Year Project Notes — Hybrid RAG & Multilingual Voice:
+1. Hybrid RAG combines FAISS (`IndexFlatIP` dense cosine similarity over `all-MiniLM-L6-v2` embeddings) with Rank-BM25 lexical scoring using Reciprocal Rank Fusion (RRF, k=60) so exact technical terms and semantic questions both return page-cited answers.
+2. Voice interaction supports Tamil (`ta-IN`), Tanglish / Indian English (`en-IN`), and US English (`en-US`) via browser Web Speech API recognition and neural `edge-tts` synthesis (`ta-IN-ValluvarNeural`, `en-IN-PrabhatNeural`).
+3. Smart Routines (`coding`, `viva`, `study`) and Proactive System Guardian (`psutil` RAM/CPU/Battery monitoring) keep resource usage safe on Intel Core i5 / 8 GB RAM hardware.

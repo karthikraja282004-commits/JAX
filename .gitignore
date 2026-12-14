@@ -1,0 +1,23 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Python virtual environments & bytecode
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Local runtime data & uploads
+data/jax_memory.db
+data/jax_memory.db-*
+data/uploads/
+
+# Local archive
+jax_antigravity_project.zip
+
+# OS / IDE artifacts
+.DS_Store
+Thumbs.db

@@ -1,0 +1,5 @@
+Pydantic Safety Gate Rules for JAX OS Automation Agent:
+- Every OS tool call is validated using the `OSToolRequest` Pydantic schema before execution.
+- Destructive keywords including `delete`, `remove`, `shutdown`, `restart`, `kill`, and `format` automatically pause execution in the LangGraph `safety_gate` node.
+- Execution only proceeds after explicit user approval in the Dynamic Island Safety Gate HUD (`confirmed=True`).
+- Both approved and blocked decisions are recorded in SQLite `audit_logs` for traceability.

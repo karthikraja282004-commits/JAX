@@ -1,0 +1,1 @@
+JAX is a Hybrid Online-Offline Multimodal AI Assistant built with FastAPI, LangGraph, Hybrid RAG (FAISS + Rank-BM25), Photo-to-3D Holographic Visualization (Three.js + MediaPipe Hands), and Multilingual Voice Control supporting Tamil, English, and Tanglish.

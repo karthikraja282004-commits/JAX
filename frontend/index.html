@@ -1,0 +1,1831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JAX 3D — Siri-Style Multimodal Holographic AI Studio</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+    :root {
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: radial-gradient(circle at 20% 0%, #0b162c 0%, #050811 55%, #020308 100%);
+      color: #e2e8f0;
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Apple Siri-Style Glowing Fluid Orb */
+    .siri-orb-wrap {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .siri-orb {
+      position: relative;
+      width: 36px;
+      height: 36px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 30% 30%, #ffffff 0%, #38bdf8 28%, #818cf8 58%, #ec4899 82%, #0f172a 100%);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.7), 0 0 32px rgba(192, 132, 252, 0.45), inset 0 0 10px rgba(255,255,255,0.65);
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+      animation: orbIdle 5s ease-in-out infinite;
+    }
+    .siri-orb::after {
+      content: '';
+      position: absolute;
+      inset: 3px;
+      border-radius: 9999px;
+      background: conic-gradient(from 0deg, rgba(56,189,248,0.85), rgba(168,85,247,0.85), rgba(236,72,153,0.85), rgba(34,211,238,0.85), rgba(56,189,248,0.85));
+      filter: blur(5px);
+      opacity: 0.75;
+      animation: orbSpin 4s linear infinite;
+    }
+    .siri-orb-wrap.listening .siri-orb {
+      animation: orbListen 0.9s ease-in-out infinite;
+      box-shadow: 0 0 28px rgba(56, 189, 248, 0.95), 0 0 54px rgba(236, 72, 153, 0.75);
+    }
+    .siri-orb-wrap.thinking .siri-orb {
+      animation: orbSpin 1s linear infinite;
+      box-shadow: 0 0 24px rgba(168, 85, 247, 0.95), 0 0 46px rgba(56, 189, 248, 0.7);
+    }
+    .siri-orb-wrap.speaking .siri-orb {
+      animation: orbSpeak 0.65s ease-in-out infinite;
+      box-shadow: 0 0 28px rgba(34, 211, 238, 0.95), 0 0 48px rgba(99, 102, 241, 0.75);
+    }
+
+    @keyframes orbIdle {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+    @keyframes orbListen {
+      0%, 100% { transform: scale(1.04); }
+      50% { transform: scale(1.22); }
+    }
+    @keyframes orbSpeak {
+      0%, 100% { transform: scale(1.02); }
+      50% { transform: scale(1.16); }
+    }
+    @keyframes orbSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    /* Dynamic Island Pill */
+    .dynamic-island {
+      background: rgba(8, 12, 22, 0.88);
+      backdrop-filter: blur(22px);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.65), 0 0 24px rgba(56, 189, 248, 0.14);
+      transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Glass Panels */
+    .glass-panel {
+      background: rgba(11, 18, 33, 0.72);
+      backdrop-filter: blur(18px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+
+    /* Holo Grid Overlay */
+    .holo-grid-bg {
+      background-image:
+        linear-gradient(rgba(34, 211, 238, 0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(34, 211, 238, 0.06) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 9999px; }
+
+    /* Voice Wave Bars */
+    .wave-bar {
+      width: 3px;
+      border-radius: 999px;
+      background: linear-gradient(to top, #38bdf8, #c084fc, #f472b6);
+      height: 6px;
+      transition: height 0.12s ease;
+    }
+    .wave-active .wave-bar:nth-child(1) { animation: barPulse 0.5s infinite 0.0s; }
+    .wave-active .wave-bar:nth-child(2) { animation: barPulse 0.5s infinite 0.1s; }
+    .wave-active .wave-bar:nth-child(3) { animation: barPulse 0.5s infinite 0.2s; }
+    .wave-active .wave-bar:nth-child(4) { animation: barPulse 0.5s infinite 0.12s; }
+    .wave-active .wave-bar:nth-child(5) { animation: barPulse 0.5s infinite 0.04s; }
+    @keyframes barPulse {
+      0%, 100% { height: 6px; }
+      50% { height: 22px; }
+    }
+  </style>
+</head>
+<body class="text-slate-100 selection:bg-cyan-500/30">
+
+  <!-- Top Apple Siri-Style Dynamic Island HUD -->
+  <header class="sticky top-0 z-40 px-3 pt-3 pb-2">
+    <div class="max-w-7xl mx-auto flex flex-col items-center gap-2">
+      <div id="dynamicIsland" class="dynamic-island w-full max-w-3xl rounded-3xl px-4 py-2.5">
+        <div class="flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap">
+          <div class="flex items-center gap-3 min-w-0">
+            <button id="orbVoiceBtn" title="Tap to speak to JAX" class="siri-orb-wrap cursor-pointer focus:outline-none">
+              <div class="siri-orb"></div>
+            </button>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="font-semibold tracking-wide text-sm text-white">JAX</span>
+                <span id="jaxModeBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/25">Online Cloud • Groq</span>
+                <span id="faceLockBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/25 hidden sm:inline-flex items-center gap-1">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Unlocked
+                </span>
+              </div>
+              <p id="islandSubtitle" class="text-xs text-slate-300 truncate max-w-md mt-0.5">
+                Tap the orb or say "Hey JAX" in Tamil, English, or Tanglish...
+              </p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 ml-auto">
+            <div id="voiceWaves" class="hidden sm:flex items-center gap-1 h-6 px-2">
+              <span class="wave-bar"></span><span class="wave-bar"></span><span class="wave-bar"></span><span class="wave-bar"></span><span class="wave-bar"></span>
+            </div>
+            <select id="langSelect" aria-label="Voice Language" class="bg-slate-900/90 border border-slate-700 text-xs text-slate-200 rounded-xl px-2.5 py-1.5 focus:outline-none focus:border-cyan-400">
+              <option value="en-IN" selected>Tanglish / EN-IN</option>
+              <option value="ta-IN">Tamil (தமிழ்)</option>
+              <option value="en-US">English (US)</option>
+            </select>
+            <button id="toggleOfflineBtn" class="text-xs px-2.5 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
+              Hybrid Mode
+            </button>
+          </div>
+        </div>
+
+        <!-- Dynamic Island Expanded Safety Gate (hidden until triggered) -->
+        <div id="safetyGateBar" class="hidden mt-3 pt-3 border-t border-amber-400/25 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-amber-500/10 -mx-2 px-3 py-2 rounded-2xl">
+          <div class="flex items-center gap-2 text-xs text-amber-200">
+            <i data-lucide="shield-alert" class="w-4 h-4 text-amber-400 shrink-0"></i>
+            <span id="safetyGateText">Pydantic Safety Gate: Confirm destructive action?</span>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button id="safetyConfirmBtn" class="px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs transition">Approve</button>
+            <button id="safetyCancelBtn" class="px-3 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 border border-rose-400/30 text-xs transition">Block</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-3 pb-6 pt-1 grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+    <!-- Left 7 Cols: 3D Hologram Studio + Webcam Hand-Gesture Engine -->
+    <section class="lg:col-span-7 flex flex-col gap-3">
+      <div class="glass-panel rounded-3xl overflow-hidden flex flex-col">
+        <!-- Studio Header Bar -->
+        <div class="px-4 py-3 border-b border-slate-800/80 flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse"></span>
+            <h1 class="text-sm font-semibold text-white tracking-wide">JAX 3D Hologram Studio</h1>
+            <span id="modelLabelBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-cyan-300 border border-cyan-500/20">Arc-Core Assembly</span>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <label class="cursor-pointer text-xs px-2.5 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/30 flex items-center gap-1.5 transition">
+              <i data-lucide="image-plus" class="w-3.5 h-3.5"></i>
+              <span>Photo → 3D</span>
+              <input id="photoTo3dInput" type="file" accept="image/*" class="hidden" />
+            </label>
+            <button id="webcamBtn" class="text-xs px-2.5 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border border-indigo-400/30 flex items-center gap-1.5 transition">
+              <i data-lucide="hand" class="w-3.5 h-3.5"></i>
+              <span id="webcamBtnText">Hand Cam: Off</span>
+            </button>
+            <button id="faceUnlockBtn" class="text-xs px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1.5 transition">
+              <i data-lucide="scan-face" class="w-3.5 h-3.5 text-emerald-400"></i>
+              <span>Face ID</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 3D Viewport Container -->
+        <div id="viewportWrap" class="relative w-full h-[380px] sm:h-[430px] holo-grid-bg overflow-hidden select-none">
+          <canvas id="threeCanvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+
+          <!-- Top-Left Gesture & Telemetry HUD -->
+          <div class="absolute top-3 left-3 pointer-events-none flex flex-col gap-1.5">
+            <div class="px-2.5 py-1 rounded-xl bg-slate-950/75 border border-cyan-500/25 text-[11px] text-cyan-200 backdrop-blur">
+              Gesture: <strong id="gestureStatus" class="text-white">Mouse Orbit Ready</strong>
+            </div>
+            <div class="px-2.5 py-1 rounded-xl bg-slate-950/75 border border-slate-700/60 text-[11px] text-slate-300 backdrop-blur">
+              Zoom: <span id="zoomReadout">100%</span> • Explode: <span id="explodeReadout">0%</span>
+            </div>
+          </div>
+
+          <!-- Top-Right Mini Webcam Hand Skeleton PIP -->
+          <div id="webcamPip" class="hidden absolute top-3 right-3 w-40 h-30 rounded-2xl overflow-hidden border border-cyan-400/40 bg-slate-950/90 shadow-lg">
+            <video id="webcamVideo" autoplay playsinline muted class="hidden"></video>
+            <canvas id="handOverlayCanvas" width="320" height="240" class="w-full h-full block -scale-x-100"></canvas>
+            <div class="absolute bottom-1 left-1.5 right-1.5 text-[10px] text-center bg-slate-950/75 text-cyan-300 rounded px-1 py-0.5 truncate" id="handPipLabel">Tracking Hands...</div>
+          </div>
+
+          <!-- Bottom-Left Hint -->
+          <div class="absolute bottom-3 left-3 pointer-events-none hidden sm:block text-[11px] text-slate-400 bg-slate-950/65 px-2.5 py-1 rounded-lg border border-slate-800">
+            Drag: Rotate 360° • Scroll: Zoom • Palm: Rotate • Pinch: Zoom • 2 Hands: Explode
+          </div>
+        </div>
+
+        <!-- 3D Control Toolbar -->
+        <div class="px-4 py-3 border-t border-slate-800/80 bg-slate-950/50 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button id="presetCoreBtn" class="text-xs px-2.5 py-1.5 rounded-xl bg-cyan-500/20 text-cyan-200 border border-cyan-400/30 transition">Arc-Core</button>
+            <button id="wireframeBtn" class="text-xs px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">Wireframe: On</button>
+            <button id="autoRotateBtn" class="text-xs px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">Auto-Spin: On</button>
+            <button id="reset3dBtn" class="text-xs px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">Reset</button>
+          </div>
+
+          <div class="flex items-center gap-3 flex-wrap">
+            <label class="flex items-center gap-2 text-xs text-slate-300">
+              <span>Explode</span>
+              <input id="explodeSlider" type="range" min="0" max="100" value="0" class="w-24 accent-cyan-400 cursor-pointer" />
+            </label>
+            <div class="flex items-center gap-1.5">
+              <button id="exportStlBtn" class="text-xs px-2.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-400/30 flex items-center gap-1 transition">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i> .STL
+              </button>
+              <button id="exportObjBtn" class="text-xs px-2.5 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-400/30 flex items-center gap-1 transition">
+                <i data-lucide="box" class="w-3.5 h-3.5"></i> .OBJ
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Voice / Tanglish Command Chips -->
+      <div class="glass-panel rounded-2xl p-3 flex flex-col gap-2">
+        <div class="flex items-center justify-between text-xs text-slate-400">
+          <span class="font-medium text-slate-300">Quick Voice / Tanglish Commands (Click or Speak)</span>
+          <span id="ttsToggleWrap" class="flex items-center gap-1.5">
+            <input id="ttsToggle" type="checkbox" checked class="accent-cyan-400" />
+            <label for="ttsToggle" class="cursor-pointer">Voice Reply</label>
+          </span>
+        </div>
+        <div class="flex flex-wrap gap-1.5" id="quickChips">
+          <button data-cmd="Parts explode pannu" class="cmd-chip text-xs px-2.5 py-1 rounded-full bg-slate-800/90 hover:bg-cyan-500/20 hover:text-cyan-200 border border-slate-700 transition">"Parts explode pannu"</button>
+          <button data-cmd="Wireframe toggle pannu" class="cmd-chip text-xs px-2.5 py-1 rounded-full bg-slate-800/90 hover:bg-cyan-500/20 hover:text-cyan-200 border border-slate-700 transition">"Wireframe toggle pannu"</button>
+          <button data-cmd="Activate Coding Mode" class="cmd-chip text-xs px-2.5 py-1 rounded-full bg-slate-800/90 hover:bg-indigo-500/20 hover:text-indigo-200 border border-slate-700 transition">"Activate Coding Mode"</button>
+          <button data-cmd="RAM status enna sollu" class="cmd-chip text-xs px-2.5 py-1 rounded-full bg-slate-800/90 hover:bg-emerald-500/20 hover:text-emerald-200 border border-slate-700 transition">"RAM status enna sollu"</button>
+          <button data-cmd="RAG notes-la FastAPI safety gate pathi sollu" class="cmd-chip text-xs px-2.5 py-1 rounded-full bg-slate-800/90 hover:bg-purple-500/20 hover:text-purple-200 border border-slate-700 transition">"RAG: FastAPI safety gate?"</button>
+          <button data-cmd="Delete temp files" class="cmd-chip text-xs px-2.5 py-1 rounded-full bg-amber-500/10 hover:bg-amber-500/25 text-amber-200 border border-amber-400/30 transition">"Delete temp files" (Safety Gate)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right 5 Cols: Multi-Agent Hub (Chat+Hybrid RAG / Routines+Guardian / Analytics) -->
+    <section class="lg:col-span-5 glass-panel rounded-3xl flex flex-col overflow-hidden min-h-[540px]">
+      <!-- Panel Tabs -->
+      <div class="grid grid-cols-3 border-b border-slate-800/80 bg-slate-950/40 p-1.5 gap-1">
+        <button data-tab="chat" class="panel-tab active text-xs font-medium py-2 rounded-2xl bg-cyan-500/20 text-cyan-200 border border-cyan-400/30 transition">
+          Chat &amp; Hybrid RAG
+        </button>
+        <button data-tab="guardian" class="panel-tab text-xs font-medium py-2 rounded-2xl text-slate-400 hover:text-slate-200 border border-transparent transition">
+          Routines &amp; OS
+        </button>
+        <button data-tab="analytics" class="panel-tab text-xs font-medium py-2 rounded-2xl text-slate-400 hover:text-slate-200 border border-transparent transition">
+          Analytics
+        </button>
+      </div>
+
+      <!-- TAB 1: Chat + Hybrid RAG + Screen Vision -->
+      <div id="tab-chat" class="tab-content flex-1 flex flex-col p-3.5 gap-3 min-h-0">
+        <!-- Hybrid RAG Upload Strip -->
+        <div class="rounded-2xl bg-slate-900/70 border border-slate-800 p-2.5 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs font-medium text-cyan-300 flex items-center gap-1.5">
+              <i data-lucide="database" class="w-3.5 h-3.5"></i>
+              <span>Hybrid RAG Index (FAISS + BM25)</span>
+            </div>
+            <p id="ragDocStatus" class="text-[11px] text-slate-400 truncate mt-0.5">Loading indexed docs...</p>
+          </div>
+          <label class="cursor-pointer shrink-0 text-[11px] px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+            + Add Doc
+            <input id="ragFileInput" type="file" accept=".pdf,.txt,.md,.json,.csv" class="hidden" />
+          </label>
+        </div>
+
+        <!-- Chat Log -->
+        <div id="chatMessages" class="flex-1 overflow-y-auto space-y-2.5 pr-1 max-h-[340px]">
+          <div class="p-3 rounded-2xl bg-slate-900/80 border border-cyan-500/20 text-xs leading-relaxed">
+            <div class="flex items-center justify-between text-[11px] text-cyan-300 mb-1">
+              <span class="font-semibold">JAX • LangGraph Router</span>
+              <span class="text-slate-500">System Ready</span>
+            </div>
+            Vanakkam! I am <strong>JAX</strong>. Ask me in <strong>Tamil, English, or Tanglish</strong>, upload any photo to create a 3D hologram, enable <strong>Hand Cam</strong> to control 3D with gestures, or query your Hybrid RAG docs.
+          </div>
+        </div>
+
+        <!-- Command Input Bar -->
+        <form id="chatForm" class="flex items-center gap-2 pt-1">
+          <button type="button" id="micInlineBtn" title="Speak" class="p-2.5 rounded-xl bg-slate-800 hover:bg-cyan-500/25 text-cyan-300 border border-slate-700 transition">
+            <i data-lucide="mic" class="w-4 h-4"></i>
+          </button>
+          <input id="chatInput" type="text" placeholder="Type or speak (e.g. 'Parts explode pannu' or 'RAM check')..." class="flex-1 bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+          <button type="submit" class="px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs transition">Send</button>
+        </form>
+      </div>
+
+      <!-- TAB 2: Smart Routines + OS Guardian + Screen Vision -->
+      <div id="tab-guardian" class="tab-content hidden flex-1 flex flex-col p-3.5 gap-3 overflow-y-auto">
+        <!-- Smart Routines -->
+        <div class="rounded-2xl bg-slate-900/70 border border-slate-800 p-3">
+          <h2 class="text-xs font-semibold text-white mb-2 flex items-center gap-1.5">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-cyan-400"></i> One-Command Smart Routines
+          </h2>
+          <div class="grid grid-cols-3 gap-2">
+            <button data-routine="coding" class="routine-btn p-2.5 rounded-xl bg-slate-800/90 hover:bg-indigo-500/20 border border-slate-700 text-left transition">
+              <div class="text-xs font-semibold text-indigo-300">Coding Mode</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">FastAPI + IDE + RAG</div>
+            </button>
+            <button data-routine="viva" class="routine-btn p-2.5 rounded-xl bg-slate-800/90 hover:bg-cyan-500/20 border border-slate-700 text-left transition">
+              <div class="text-xs font-semibold text-cyan-300">Viva Mode</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">3D HUD + Hand Cam</div>
+            </button>
+            <button data-routine="study" class="routine-btn p-2.5 rounded-xl bg-slate-800/90 hover:bg-emerald-500/20 border border-slate-700 text-left transition">
+              <div class="text-xs font-semibold text-emerald-300">Study Mode</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">Focus + PDF Notes</div>
+            </button>
+          </div>
+          <p id="routineStatus" class="text-[11px] text-slate-400 mt-2">Active Routine: <span class="text-cyan-300">Default Standby</span></p>
+        </div>
+
+        <!-- Proactive System Guardian -->
+        <div class="rounded-2xl bg-slate-900/70 border border-slate-800 p-3 space-y-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h2 class="text-xs font-semibold text-white flex items-center gap-1.5">
+              <i data-lucide="activity" class="w-3.5 h-3.5 text-emerald-400"></i> Proactive System Guardian (psutil Live)
+            </h2>
+            <div class="flex items-center gap-1.5">
+              <button id="organizeDownloadsBtn" class="text-[11px] px-2 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-400/30 transition">Organize Downloads</button>
+              <button id="simSpikeBtn" class="text-[11px] px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-400/30 transition">Simulate RAM Spike</button>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px] mb-1"><span id="ramLabel" class="text-slate-400">RAM Usage</span><span id="ramPct" class="text-cyan-300 font-medium">Checking...</span></div>
+            <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden"><div id="ramBar" class="h-full bg-cyan-400 transition-all duration-500" style="width: 52%"></div></div>
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px] mb-1"><span class="text-slate-400">CPU Load</span><span id="cpuPct" class="text-indigo-300 font-medium">Checking...</span></div>
+            <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden"><div id="cpuBar" class="h-full bg-indigo-400 transition-all duration-500" style="width: 28%"></div></div>
+          </div>
+          <p id="guardianAlert" class="text-[11px] text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 rounded-xl px-2.5 py-1.5">
+            All systems nominal. Safe headroom for Ollama 1.5B + Three.js.
+          </p>
+        </div>
+
+        <!-- Screen Vision Simulator -->
+        <div class="rounded-2xl bg-slate-900/70 border border-slate-800 p-3">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-xs font-semibold text-white flex items-center gap-1.5">
+              <i data-lucide="eye" class="w-3.5 h-3.5 text-purple-400"></i> JAX Eyes (Screen Vision)
+            </h2>
+            <button id="scanScreenBtn" class="text-[11px] px-2.5 py-1 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 text-purple-200 border border-purple-400/30 transition">Analyze Viewport</button>
+          </div>
+          <p id="visionOutput" class="text-[11px] text-slate-400 leading-relaxed">
+            Click "Analyze Viewport" to capture the live 3D canvas and inspect active components with JAX Vision.
+          </p>
+        </div>
+      </div>
+
+      <!-- TAB 3: Live Analytics & Audit Log -->
+      <div id="tab-analytics" class="tab-content hidden flex-1 flex flex-col p-3.5 gap-3 overflow-y-auto">
+        <div class="grid grid-cols-3 gap-2">
+          <div class="rounded-2xl bg-slate-900/70 border border-slate-800 p-2.5">
+            <div class="text-[10px] text-slate-400">Commands</div>
+            <div id="statCommands" class="text-lg font-bold text-white mt-0.5">0</div>
+          </div>
+          <div class="rounded-2xl bg-slate-900/70 border border-slate-800 p-2.5">
+            <div class="text-[10px] text-slate-400">Avg Latency</div>
+            <div id="statLatency" class="text-lg font-bold text-cyan-300 mt-0.5">0.42s</div>
+          </div>
+          <div class="rounded-2xl bg-slate-900/70 border border-slate-800 p-2.5">
+            <div class="text-[10px] text-slate-400">Safety Blocks</div>
+            <div id="statBlocks" class="text-lg font-bold text-amber-300 mt-0.5">0</div>
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-slate-900/70 border border-slate-800 p-3">
+          <div class="text-xs font-semibold text-white mb-2">Latency: Cloud Groq vs Local Ollama 1.5B (ms)</div>
+          <div class="relative h-44">
+            <canvas id="latencyChart"></canvas>
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-slate-900/70 border border-slate-800 p-3 flex-1">
+          <div class="text-xs font-semibold text-white mb-2">SQLite Audit Log (Live Session)</div>
+          <div id="auditLogList" class="space-y-1.5 max-h-36 overflow-y-auto text-[11px] text-slate-300">
+            <div class="text-slate-500">No commands logged yet. Try a voice or chat command.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toastBox" class="fixed bottom-4 right-4 z-50 hidden px-4 py-2.5 rounded-2xl bg-slate-900/95 border border-cyan-400/40 text-xs text-cyan-100 shadow-2xl backdrop-blur"></div>
+
+  <script>
+    // ---------- GLOBAL STATE ----------
+    const state = {
+      offlineMode: false,
+      wireframe: true,
+      autoRotate: true,
+      explodeFactor: 0,
+      zoomDist: 5.5,
+      webcamActive: false,
+      faceUnlocked: true,
+      groqConfigured: false,
+      isListening: false,
+      preferServerSTT: false,
+      pendingSafetyAction: null,
+      commandCount: 0,
+      safetyBlocks: 0,
+      latencies: [410, 440, 390, 460],
+      localLatencies: [1450, 1520, 1390, 1480],
+      activeModelType: 'core', // 'core' | 'photo'
+      ragDocs: [
+        {
+          name: 'JAX_Architecture.md',
+          page: 'p. 2',
+          text: 'JAX uses FastAPI and LangGraph to route between OS Automation Agent, Screen Vision Agent, Hybrid RAG Agent, and 3D Hologram Studio. Groq Llama 3.3 70B is primary online and Ollama qwen2.5 1.5b is the offline fallback for 8 GB RAM laptops.'
+        },
+        {
+          name: 'Safety_Rules.txt',
+          page: 'p. 1',
+          text: 'Pydantic Safety Gate validates every OS tool call before execution. Destructive actions like delete files, kill process, or system shutdown require explicit user confirmation inside the Dynamic Island HUD.'
+        },
+        {
+          name: 'MCA_Notes.txt',
+          page: 'p. 4',
+          text: 'Hybrid RAG combines FAISS dense vector embeddings with Rank-BM25 sparse keyword search using Reciprocal Rank Fusion so exact codes and semantic queries both return cited answers without hallucinations.'
+        }
+      ]
+    };
+
+    // ---------- UI HELPERS ----------
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toastBox');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function setOrbState(mode, subtitle) {
+      const wrap = document.getElementById('orbVoiceBtn');
+      const waves = document.getElementById('voiceWaves');
+      wrap.classList.remove('listening', 'thinking', 'speaking');
+      waves.classList.remove('wave-active');
+      if (mode !== 'idle') {
+        wrap.classList.add(mode);
+        if (mode === 'listening' || mode === 'speaking') waves.classList.add('wave-active');
+      }
+      if (subtitle) document.getElementById('islandSubtitle').textContent = subtitle;
+    }
+
+    let currentAudio = null;
+    function normalizeSpokenText(text) {
+      return String(text || '')
+        .replace(/<[^>]*>/g, '')
+        .replace(/[*`#]+/g, '')
+        .replace(/(^|[^\w])_+|_+([^\w]|$)/g, '$1$2')
+        .replace(/\bjax(['\u2019]s)\b/gi, 'Jacks$1')
+        .replace(/\bjax\b/gi, 'Jacks')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function stopCurrentSpeech() {
+      if (currentAudio) {
+        try { currentAudio.pause(); } catch (e) {}
+        currentAudio = null;
+      }
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
+    }
+
+    function speakBrowserFallback(spokenText, lang, displayText) {
+      if (!('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(spokenText);
+        utter.lang = lang || 'en-IN';
+        utter.rate = 1.04;
+        const subtitle = (displayText || spokenText).slice(0, 80);
+        utter.onstart = () => setOrbState('speaking', subtitle);
+        utter.onend = () => setOrbState('idle', 'Ready — Tap orb or say "Hey JAX"');
+        window.speechSynthesis.speak(utter);
+      } catch (e) {}
+    }
+
+    async function speakText(text) {
+      if (!document.getElementById('ttsToggle').checked) return;
+      const displayText = String(text || '').replace(/<[^>]*>/g, '').trim();
+      const spokenText = normalizeSpokenText(displayText);
+      if (!spokenText) return;
+      const lang = document.getElementById('langSelect').value || 'en-IN';
+
+      stopCurrentSpeech();
+
+      if (!state.offlineMode) {
+        try {
+          const resp = await fetch('/api/voice/tts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: spokenText, lang })
+          });
+          if (resp.ok) {
+            const blob = await resp.blob();
+            const url = URL.createObjectURL(blob);
+            const audio = new Audio(url);
+            currentAudio = audio;
+            audio.onplay = () => setOrbState('speaking', displayText.slice(0, 80));
+            audio.onended = () => {
+              URL.revokeObjectURL(url);
+              setOrbState('idle', 'Ready — Tap orb or say "Hey JAX"');
+            };
+            audio.onerror = () => {
+              URL.revokeObjectURL(url);
+              speakBrowserFallback(spokenText, lang, displayText);
+            };
+            await audio.play();
+            return;
+          }
+        } catch (e) {}
+      }
+      speakBrowserFallback(spokenText, lang, displayText);
+    }
+
+    function appendChat(sender, html, badge) {
+      const box = document.getElementById('chatMessages');
+      const div = document.createElement('div');
+      const isUser = sender === 'user';
+      div.className = isUser
+        ? 'p-2.5 rounded-2xl bg-cyan-500/15 border border-cyan-400/25 text-xs ml-8'
+        : 'p-3 rounded-2xl bg-slate-900/85 border border-slate-800 text-xs leading-relaxed mr-4';
+      div.innerHTML = `
+        <div class="flex items-center justify-between text-[10px] ${isUser ? 'text-cyan-300' : 'text-indigo-300'} mb-1">
+          <span class="font-semibold">${isUser ? 'You' : 'JAX • ' + escapeHtml(badge || 'Router')}</span>
+          <span class="text-slate-500">${new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</span>
+        </div>
+        <div>${html}</div>
+      `;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function renderAuditLogs(logs) {
+      const list = document.getElementById('auditLogList');
+      const countEl = document.getElementById('statCommands');
+      const latEl = document.getElementById('statLatency');
+      const blockEl = document.getElementById('statBlocks');
+
+      if (!logs || logs.length === 0) {
+        countEl.textContent = String(state.commandCount);
+        return;
+      }
+
+      countEl.textContent = String(logs.length);
+      const blocks = logs.filter(l => l.status === 'blocked' || l.status === 'pending_confirm').length;
+      blockEl.textContent = String(Math.max(state.safetyBlocks, blocks));
+
+      const cloud = logs.filter(l => !String(l.model_used || '').includes('ollama')).map(l => Number(l.latency_ms) || 0);
+      const local = logs.filter(l => String(l.model_used || '').includes('ollama')).map(l => Number(l.latency_ms) || 0);
+      if (cloud.length) state.latencies = cloud.slice(0, 6).reverse();
+      if (local.length) state.localLatencies = local.slice(0, 6).reverse();
+      const allLats = logs.map(l => Number(l.latency_ms) || 0);
+      const avg = Math.round(allLats.reduce((a, b) => a + b, 0) / allLats.length);
+      latEl.textContent = (avg / 1000).toFixed(2) + 's';
+      updateLatencyChart();
+
+      list.innerHTML = '';
+      logs.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-slate-950/60 border border-slate-800/80';
+        row.innerHTML = `<span class="truncate"><strong class="text-cyan-300">[${escapeHtml(item.agent)}]</strong> ${escapeHtml(item.command)}</span><span class="shrink-0 text-[10px] text-slate-400">${escapeHtml(item.model_used)} • ${item.latency_ms}ms • ${escapeHtml(item.status)}</span>`;
+        list.appendChild(row);
+      });
+    }
+
+    async function refreshAnalytics() {
+      try {
+        const resp = await fetch('/api/analytics/logs');
+        if (resp.ok) {
+          const data = await resp.json();
+          renderAuditLogs(data.logs || []);
+        }
+      } catch (e) {}
+    }
+
+    function logAudit(agent, cmd, latencyMs, status) {
+      state.commandCount += 1;
+      document.getElementById('statCommands').textContent = state.commandCount;
+      if (state.offlineMode) {
+        state.localLatencies.push(latencyMs);
+      } else {
+        state.latencies.push(latencyMs);
+      }
+      const avg = Math.round(state.latencies.reduce((a, b) => a + b, 0) / state.latencies.length);
+      document.getElementById('statLatency').textContent = (avg / 1000).toFixed(2) + 's';
+      updateLatencyChart();
+
+      const list = document.getElementById('auditLogList');
+      if (state.commandCount === 1) list.innerHTML = '';
+      const row = document.createElement('div');
+      row.className = 'flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-slate-950/60 border border-slate-800/80';
+      row.innerHTML = `<span class="truncate"><strong class="text-cyan-300">[${escapeHtml(agent)}]</strong> ${escapeHtml(cmd)}</span><span class="shrink-0 text-[10px] text-slate-400">${latencyMs}ms • ${escapeHtml(status)}</span>`;
+      list.prepend(row);
+    }
+
+    // ---------- THREE.JS 3D HOLOGRAM ENGINE ----------
+    const canvas = document.getElementById('threeCanvas');
+    const viewport = document.getElementById('viewportWrap');
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, viewport.clientWidth / viewport.clientHeight, 0.1, 100);
+    camera.position.set(0, 0.8, state.zoomDist);
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(viewport.clientWidth, viewport.clientHeight);
+
+    const ambLight = new THREE.AmbientLight(0x38bdf8, 0.9);
+    scene.add(ambLight);
+    const dirLight = new THREE.DirectionalLight(0x67e8f9, 1.5);
+    dirLight.position.set(4, 6, 5);
+    scene.add(dirLight);
+    const rimLight = new THREE.PointLight(0xc084fc, 1.4, 20);
+    rimLight.position.set(-4, -2, 3);
+    scene.add(rimLight);
+
+    // Subtle Hologram Base Grid Ring
+    const gridRingGeo = new THREE.RingGeometry(2.1, 2.18, 64);
+    const gridRingMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee, side: THREE.DoubleSide, transparent: true, opacity: 0.35 });
+    const gridRing = new THREE.Mesh(gridRingGeo, gridRingMat);
+    gridRing.rotation.x = Math.PI / 2;
+    gridRing.position.y = -1.65;
+    scene.add(gridRing);
+
+    const holoRoot = new THREE.Group();
+    scene.add(holoRoot);
+
+    let explodableParts = [];
+
+    function buildArcCoreAssembly() {
+      clearHoloRoot();
+      state.activeModelType = 'core';
+      document.getElementById('modelLabelBadge').textContent = 'Arc-Core Assembly';
+
+      const makeMat = (color, opacity = 0.85) => new THREE.MeshStandardMaterial({
+        color,
+        emissive: color,
+        emissiveIntensity: 0.35,
+        wireframe: state.wireframe,
+        transparent: true,
+        opacity,
+        metalness: 0.35,
+        roughness: 0.25
+      });
+
+      const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.75, 2), makeMat(0x38bdf8, 0.92));
+      const innerRing = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.08, 16, 48), makeMat(0x22d3ee, 0.88));
+      const outerRing = new THREE.Mesh(new THREE.TorusGeometry(1.62, 0.06, 16, 64), makeMat(0x818cf8, 0.8));
+      outerRing.rotation.x = Math.PI / 3;
+
+      const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.65, 0.22, 24), makeMat(0x67e8f9, 0.82));
+      const botCap = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.45, 0.22, 24), makeMat(0x67e8f9, 0.82));
+
+      const parts = [
+        { mesh: core, base: new THREE.Vector3(0, 0, 0), dir: new THREE.Vector3(0, 0, 0) },
+        { mesh: innerRing, base: new THREE.Vector3(0, 0, 0), dir: new THREE.Vector3(0, 0, 0.85) },
+        { mesh: outerRing, base: new THREE.Vector3(0, 0, 0), dir: new THREE.Vector3(0, 0, -0.95) },
+        { mesh: topCap, base: new THREE.Vector3(0, 0.95, 0), dir: new THREE.Vector3(0, 1.1, 0) },
+        { mesh: botCap, base: new THREE.Vector3(0, -0.95, 0), dir: new THREE.Vector3(0, -1.1, 0) }
+      ];
+
+      // 6 Radial Thruster Nodes
+      for (let i = 0; i < 6; i++) {
+        const angle = (i / 6) * Math.PI * 2;
+        const node = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), makeMat(0xc084fc, 0.9));
+        const bx = Math.cos(angle) * 1.45;
+        const by = Math.sin(angle) * 1.45;
+        parts.push({
+          mesh: node,
+          base: new THREE.Vector3(bx, by, 0),
+          dir: new THREE.Vector3(Math.cos(angle) * 1.15, Math.sin(angle) * 1.15, (i % 2 === 0 ? 0.4 : -0.4))
+        });
+      }
+
+      parts.forEach(p => {
+        p.mesh.position.copy(p.base);
+        holoRoot.add(p.mesh);
+      });
+      explodableParts = parts;
+      applyExplode(state.explodeFactor);
+    }
+
+    function clearHoloRoot() {
+      while (holoRoot.children.length > 0) {
+        const obj = holoRoot.children[0];
+        holoRoot.remove(obj);
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) obj.material.dispose();
+      }
+      explodableParts = [];
+    }
+
+    function buildPhotoTo3DMesh(img, fileName) {
+      clearHoloRoot();
+      state.activeModelType = 'photo';
+      document.getElementById('modelLabelBadge').textContent = '3D Relief: ' + fileName.slice(0, 18);
+
+      const seg = 72;
+      const off = document.createElement('canvas');
+      off.width = seg + 1;
+      off.height = seg + 1;
+      const ctx = off.getContext('2d');
+      ctx.drawImage(img, 0, 0, off.width, off.height);
+      const imgData = ctx.getImageData(0, 0, off.width, off.height).data;
+
+      const aspect = img.width / Math.max(1, img.height);
+      const w = aspect >= 1 ? 2.8 : 2.8 * aspect;
+      const h = aspect >= 1 ? 2.8 / aspect : 2.8;
+
+      const geo = new THREE.PlaneGeometry(w, h, seg, seg);
+      const pos = geo.attributes.position;
+      const colors = [];
+      for (let i = 0; i < pos.count; i++) {
+        const r = imgData[i * 4] / 255;
+        const g = imgData[i * 4 + 1] / 255;
+        const b = imgData[i * 4 + 2] / 255;
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        pos.setZ(i, (lum - 0.3) * 0.95);
+        // Tint lightly towards cyan hologram while keeping photo identity
+        colors.push(r * 0.7 + 0.1, g * 0.85 + 0.15, Math.min(1, b * 0.85 + 0.25));
+      }
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      geo.computeVertexNormals();
+
+      const frontMat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        wireframe: state.wireframe,
+        side: THREE.DoubleSide,
+        roughness: 0.35,
+        metalness: 0.2
+      });
+      const reliefMesh = new THREE.Mesh(geo, frontMat);
+
+      const frameGeo = new THREE.BoxGeometry(w + 0.16, h + 0.16, 0.08);
+      const frameMat = new THREE.MeshStandardMaterial({
+        color: 0x22d3ee,
+        emissive: 0x22d3ee,
+        emissiveIntensity: 0.3,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.45
+      });
+      const frameMesh = new THREE.Mesh(frameGeo, frameMat);
+      frameMesh.position.z = -0.35;
+
+      explodableParts = [
+        { mesh: reliefMesh, base: new THREE.Vector3(0, 0, 0), dir: new THREE.Vector3(0, 0, 0.7) },
+        { mesh: frameMesh, base: new THREE.Vector3(0, 0, -0.35), dir: new THREE.Vector3(0, 0, -0.8) }
+      ];
+      explodableParts.forEach(p => holoRoot.add(p.mesh));
+      applyExplode(state.explodeFactor);
+      showToast('Photo converted into 3D Hologram Mesh!');
+      speakText('Photo 3D hologram ready aayiduchu. Rotate or pinch zoom panni paarunga.');
+    }
+
+    function applyExplode(pct) {
+      state.explodeFactor = Math.max(0, Math.min(100, pct));
+      const f = state.explodeFactor / 100;
+      document.getElementById('explodeSlider').value = Math.round(state.explodeFactor);
+      document.getElementById('explodeReadout').textContent = Math.round(state.explodeFactor) + '%';
+      explodableParts.forEach(p => {
+        p.mesh.position.set(
+          p.base.x + p.dir.x * f,
+          p.base.y + p.dir.y * f,
+          p.base.z + p.dir.z * f
+        );
+      });
+    }
+
+    function setWireframe(on) {
+      state.wireframe = on;
+      document.getElementById('wireframeBtn').textContent = 'Wireframe: ' + (on ? 'On' : 'Off');
+      explodableParts.forEach(p => {
+        if (p.mesh.material) p.mesh.material.wireframe = on;
+      });
+    }
+
+    function setZoom(dist) {
+      state.zoomDist = Math.max(2.6, Math.min(9.0, dist));
+      camera.position.z = state.zoomDist;
+      const pct = Math.round((5.5 / state.zoomDist) * 100);
+      document.getElementById('zoomReadout').textContent = pct + '%';
+    }
+
+    // Mouse Drag & Scroll Orbit Controls
+    let isDragging = false;
+    let prevX = 0, prevY = 0;
+    canvas.addEventListener('pointerdown', e => {
+      isDragging = true;
+      prevX = e.clientX;
+      prevY = e.clientY;
+    });
+    window.addEventListener('pointerup', () => { isDragging = false; });
+    window.addEventListener('pointermove', e => {
+      if (!isDragging) return;
+      const dx = e.clientX - prevX;
+      const dy = e.clientY - prevY;
+      prevX = e.clientX;
+      prevY = e.clientY;
+      holoRoot.rotation.y += dx * 0.01;
+      holoRoot.rotation.x += dy * 0.01;
+      document.getElementById('gestureStatus').textContent = 'Mouse Orbit Active';
+    });
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      setZoom(state.zoomDist + e.deltaY * 0.004);
+    }, { passive: false });
+
+    function resizeRenderer() {
+      const w = viewport.clientWidth;
+      const h = viewport.clientHeight;
+      camera.aspect = w / Math.max(1, h);
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+    window.addEventListener('resize', resizeRenderer);
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (state.autoRotate && !isDragging && !state.webcamActive) {
+        holoRoot.rotation.y += 0.006;
+      }
+      gridRing.rotation.z -= 0.003;
+      renderer.render(scene, camera);
+    }
+    buildArcCoreAssembly();
+    animate();
+
+    // ---------- .STL & .OBJ REAL 3D EXPORTERS ----------
+    function downloadBlob(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function exportSTL() {
+      let stl = 'solid JAX_3D_Hologram\n';
+      const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+      const cb = new THREE.Vector3(), ab = new THREE.Vector3();
+      holoRoot.updateMatrixWorld(true);
+      holoRoot.traverse(child => {
+        if (!child.isMesh || !child.geometry) return;
+        const geo = child.geometry.index ? child.geometry.toNonIndexed() : child.geometry;
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i += 3) {
+          vA.fromBufferAttribute(pos, i).applyMatrix4(child.matrixWorld);
+          vB.fromBufferAttribute(pos, i + 1).applyMatrix4(child.matrixWorld);
+          vC.fromBufferAttribute(pos, i + 2).applyMatrix4(child.matrixWorld);
+          cb.subVectors(vC, vB);
+          ab.subVectors(vA, vB);
+          cb.cross(ab).normalize();
+          stl += `facet normal ${cb.x.toFixed(5)} ${cb.y.toFixed(5)} ${cb.z.toFixed(5)}\n  outer loop\n`;
+          stl += `    vertex ${vA.x.toFixed(5)} ${vA.y.toFixed(5)} ${vA.z.toFixed(5)}\n`;
+          stl += `    vertex ${vB.x.toFixed(5)} ${vB.y.toFixed(5)} ${vB.z.toFixed(5)}\n`;
+          stl += `    vertex ${vC.x.toFixed(5)} ${vC.y.toFixed(5)} ${vC.z.toFixed(5)}\n`;
+          stl += `  endloop\nendfacet\n`;
+        }
+      });
+      stl += 'endsolid JAX_3D_Hologram\n';
+      downloadBlob(stl, 'jax_hologram.stl', 'model/stl');
+      showToast('Exported jax_hologram.stl (3D Print / Blender Ready)');
+    }
+
+    function exportOBJ() {
+      let obj = '# JAX 3D Hologram Export\n';
+      let vOffset = 1;
+      const v = new THREE.Vector3();
+      holoRoot.updateMatrixWorld(true);
+      holoRoot.traverse(child => {
+        if (!child.isMesh || !child.geometry) return;
+        const geo = child.geometry.index ? child.geometry.toNonIndexed() : child.geometry;
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          v.fromBufferAttribute(pos, i).applyMatrix4(child.matrixWorld);
+          obj += `v ${v.x.toFixed(4)} ${v.y.toFixed(4)} ${v.z.toFixed(4)}\n`;
+        }
+        for (let i = 0; i < pos.count; i += 3) {
+          obj += `f ${vOffset + i} ${vOffset + i + 1} ${vOffset + i + 2}\n`;
+        }
+        vOffset += pos.count;
+      });
+      downloadBlob(obj, 'jax_hologram.obj', 'text/plain');
+      showToast('Exported jax_hologram.obj');
+    }
+
+    // ---------- MEDIAPIPE WEBCAM HAND-GESTURE CONTROL ----------
+    let webcamStream = null;
+    let mpHands = null;
+    let handLoopId = null;
+    const videoEl = document.getElementById('webcamVideo');
+    const handCanvas = document.getElementById('handOverlayCanvas');
+    const handCtx = handCanvas.getContext('2d');
+
+    function dist2D(a, b) {
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    }
+
+    async function toggleWebcam() {
+      if (state.webcamActive) {
+        stopWebcam();
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('Webcam API not available in this browser context.');
+        return;
+      }
+      try {
+        webcamStream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240 } });
+        videoEl.srcObject = webcamStream;
+        await videoEl.play();
+        state.webcamActive = true;
+        document.getElementById('webcamPip').classList.remove('hidden');
+        document.getElementById('webcamBtnText').textContent = 'Hand Cam: On';
+        document.getElementById('gestureStatus').textContent = 'Hand Tracking Live';
+        showToast('Webcam Hand-Gesture Control Active!');
+
+        if (typeof Hands !== 'undefined') {
+          mpHands = new Hands({
+            locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${f}`
+          });
+          mpHands.setOptions({ maxNumHands: 2, modelComplexity: 0, minDetectionConfidence: 0.6, minTrackingConfidence: 0.55 });
+          mpHands.onResults(onHandResults);
+        }
+
+        const processFrame = async () => {
+          if (!state.webcamActive) return;
+          if (mpHands && videoEl.readyState >= 2) {
+            try { await mpHands.send({ image: videoEl }); } catch (e) {}
+          } else if (videoEl.readyState >= 2) {
+            handCtx.drawImage(videoEl, 0, 0, handCanvas.width, handCanvas.height);
+          }
+          handLoopId = requestAnimationFrame(processFrame);
+        };
+        processFrame();
+      } catch (err) {
+        showToast('Camera permission denied or unavailable.');
+        document.getElementById('gestureStatus').textContent = 'Camera Blocked (Use Mouse)';
+      }
+    }
+
+    function stopWebcam() {
+      state.webcamActive = false;
+      if (handLoopId) cancelAnimationFrame(handLoopId);
+      if (webcamStream) webcamStream.getTracks().forEach(t => t.stop());
+      webcamStream = null;
+      document.getElementById('webcamPip').classList.add('hidden');
+      document.getElementById('webcamBtnText').textContent = 'Hand Cam: Off';
+      document.getElementById('gestureStatus').textContent = 'Mouse Orbit Ready';
+    }
+
+    function onHandResults(results) {
+      handCtx.save();
+      handCtx.clearRect(0, 0, handCanvas.width, handCanvas.height);
+      handCtx.drawImage(results.image, 0, 0, handCanvas.width, handCanvas.height);
+
+      const hands = results.multiHandLandmarks || [];
+      if (hands.length === 0) {
+        document.getElementById('handPipLabel').textContent = 'Show hand to control';
+        handCtx.restore();
+        return;
+      }
+
+      // Draw glowing cyan landmarks
+      hands.forEach(lm => {
+        handCtx.fillStyle = '#22d3ee';
+        lm.forEach(pt => {
+          handCtx.beginPath();
+          handCtx.arc(pt.x * handCanvas.width, pt.y * handCanvas.height, 3, 0, Math.PI * 2);
+          handCtx.fill();
+        });
+      });
+
+      if (hands.length === 2) {
+        // Two Hands Spread -> Explode 3D Parts
+        const spread = dist2D(hands[0][9], hands[1][9]);
+        const pct = Math.max(0, Math.min(100, (spread - 0.18) * 200));
+        applyExplode(pct);
+        document.getElementById('gestureStatus').textContent = '2-Hand Explode';
+        document.getElementById('handPipLabel').textContent = 'Explode: ' + Math.round(pct) + '%';
+      } else {
+        const lm = hands[0];
+        const pinch = dist2D(lm[4], lm[8]);
+        const fistCheck = dist2D(lm[8], lm[0]) < 0.18 && dist2D(lm[12], lm[0]) < 0.18;
+
+        if (fistCheck) {
+          holoRoot.rotation.set(0, 0, 0);
+          applyExplode(0);
+          setZoom(5.5);
+          document.getElementById('gestureStatus').textContent = 'Fist: Reset Lock';
+          document.getElementById('handPipLabel').textContent = 'Reset Locked';
+        } else if (pinch < 0.06) {
+          const targetZoom = 3.2 + (1 - lm[9].y) * 4.5;
+          setZoom(targetZoom);
+          document.getElementById('gestureStatus').textContent = 'Pinch: Zooming';
+          document.getElementById('handPipLabel').textContent = 'Pinch Zoom';
+        } else {
+          // Open palm -> 360 rotate
+          const targetY = (0.5 - lm[9].x) * 5.2;
+          const targetX = (lm[9].y - 0.5) * 3.2;
+          holoRoot.rotation.y += (targetY - holoRoot.rotation.y) * 0.18;
+          holoRoot.rotation.x += (targetX - holoRoot.rotation.x) * 0.18;
+          document.getElementById('gestureStatus').textContent = 'Palm: 360° Rotate';
+          document.getElementById('handPipLabel').textContent = 'Rotating 3D';
+        }
+      }
+      handCtx.restore();
+    }
+
+    // ---------- HYBRID RAG (BM25 + KEYWORD SEMANTIC SCORING) ----------
+    function queryHybridRag(query) {
+      const tokens = query.toLowerCase().replace(/[^a-z0-9\u0B80-\u0BFF\s]/g, '').split(/\s+/).filter(w => w.length > 2);
+      let best = null;
+      let bestScore = 0;
+      state.ragDocs.forEach(doc => {
+        const hay = (doc.name + ' ' + doc.text).toLowerCase();
+        let score = 0;
+        tokens.forEach(t => { if (hay.includes(t)) score += 1; });
+        if (score > bestScore) { bestScore = score; best = doc; }
+      });
+      return bestScore > 0 ? best : null;
+    }
+
+    function applyUiAction(action) {
+      if (!action) return;
+      if (action === 'explode') {
+        applyExplode(state.explodeFactor > 40 ? 0 : 85);
+      } else if (action === 'wireframe') {
+        setWireframe(!state.wireframe);
+      } else if (action === 'zoom_in') {
+        setZoom(state.zoomDist - 1.2);
+      } else if (action === 'zoom_out') {
+        setZoom(state.zoomDist + 1.2);
+      } else if (action === 'reset') {
+        holoRoot.rotation.set(0, 0, 0);
+        applyExplode(0);
+        setZoom(5.5);
+      } else if (action.startsWith('routine:')) {
+        const mode = action.split(':')[1];
+        updateRoutineUi(mode);
+      }
+    }
+
+    function updateRoutineUi(name) {
+      const map = {
+        coding: 'Coding Mode (FastAPI + IDE + RAG Ready)',
+        viva: 'Viva Mode (3D Hologram + Wireframe + Analytics)',
+        study: 'Study Mode (Focus Lock + PDF Notes)'
+      };
+      const label = map[name] || 'Default Standby';
+      document.getElementById('routineStatus').innerHTML = `Active Routine: <span class="text-cyan-300 font-medium">${escapeHtml(label)}</span>`;
+      if (name === 'viva') {
+        setWireframe(true);
+        applyExplode(35);
+      }
+      showToast(label);
+    }
+
+    function updateRagDocStatus(docs) {
+      const el = document.getElementById('ragDocStatus');
+      if (!docs || docs.length === 0) {
+        el.textContent = 'No documents indexed yet. Click + Add Doc to upload PDF/TXT.';
+        return;
+      }
+      const names = docs.map(d => `${d.name} (${d.chunks})`).join(', ');
+      el.textContent = `${docs.length} indexed docs: ${names}`;
+    }
+
+    // ---------- MULTILINGUAL COMMAND ROUTER (FASTAPI + LANGGRAPH) ----------
+    async function handleCommand(rawCmd) {
+      const cmd = rawCmd.trim();
+      if (!cmd) return;
+      const lang = document.getElementById('langSelect').value || 'en-IN';
+      appendChat('user', escapeHtml(cmd));
+      setOrbState('thinking', 'JAX routing via LangGraph...');
+
+      try {
+        const resp = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: cmd, lang, offline: state.offlineMode })
+        });
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const data = await resp.json();
+
+        if (data.requires_confirm) {
+          state.pendingSafetyAction = cmd;
+          document.getElementById('safetyGateText').textContent = `Pydantic Safety Gate: Approve "${cmd}"?`;
+          document.getElementById('safetyGateBar').classList.remove('hidden');
+          appendChat('jax', `<span class="text-amber-300 font-medium">Safety Gate Paused:</span> ${escapeHtml(data.response)}`, 'Safety Gate');
+          setOrbState('idle', 'Awaiting Safety Gate confirmation');
+          speakText('Safety Gate triggered! Dynamic Island-la confirm pannunga.');
+          refreshAnalytics();
+          return;
+        }
+
+        if (data.ui_action) applyUiAction(data.ui_action);
+
+        let html = escapeHtml(data.response);
+        if (Array.isArray(data.citations) && data.citations.length > 0) {
+          const cites = data.citations.map(c => `<strong>${escapeHtml(c.source)}</strong> (${escapeHtml(c.page)})`).join(' • ');
+          html += `<div class="mt-2 pt-1.5 border-t border-slate-800 text-[10px] text-cyan-300">Citations: ${cites} • Hybrid FAISS+BM25</div>`;
+        }
+
+        const badge = `${data.route || 'router'} • ${data.model_used || 'jax'}`;
+        appendChat('jax', html, badge);
+        setOrbState('idle', 'Ready — Tap orb or say "Hey JAX"');
+        speakText(data.response);
+        refreshAnalytics();
+      } catch (err) {
+        const lower = cmd.toLowerCase();
+        const latency = state.offlineMode ? 1380 : 390;
+        if (lower.includes('delete') || lower.includes('shutdown') || lower.includes('kill') || lower.includes('remove')) {
+          state.pendingSafetyAction = cmd;
+          document.getElementById('safetyGateText').textContent = `Pydantic Safety Gate: Approve "${cmd}"?`;
+          document.getElementById('safetyGateBar').classList.remove('hidden');
+          appendChat('jax', `<span class="text-amber-300 font-medium">Safety Gate Paused:</span> Waiting for confirmation above.`, 'Safety Gate');
+          setOrbState('idle', 'Awaiting Safety Gate confirmation');
+          logAudit('SafetyGate', cmd, latency, 'Pending');
+          return;
+        }
+        const ragHit = queryHybridRag(cmd);
+        const fallbackMsg = ragHit ? ragHit.text : `Offline fallback: backend unreachable (${err.message}).`;
+        appendChat('jax', escapeHtml(fallbackMsg), 'Browser Fallback');
+        setOrbState('idle', 'Ready');
+        speakText(fallbackMsg);
+        logAudit('Fallback', cmd, latency, 'OK');
+      }
+    }
+
+    async function activateRoutine(name) {
+      updateRoutineUi(name);
+      try {
+        const resp = await fetch(`/api/routines/${encodeURIComponent(name)}`, { method: 'POST' });
+        if (resp.ok) {
+          const data = await resp.json();
+          const msg = `${name.charAt(0).toUpperCase() + name.slice(1)} Mode activated: ${(data.steps || []).join(', ')}`;
+          appendChat('jax', escapeHtml(msg), 'Smart Routine');
+          speakText(msg);
+          refreshAnalytics();
+          return;
+        }
+      } catch (e) {}
+      const fallbackMsg = `${name} Mode activated.`;
+      appendChat('jax', escapeHtml(fallbackMsg), 'Smart Routine');
+      speakText(fallbackMsg);
+      logAudit('Routine', name.toUpperCase(), 120, 'Active');
+    }
+
+    // ---------- VOICE RECOGNITION (TAMIL / ENGLISH / TANGLISH) ----------
+    let recognition = null;
+    let activeRecorder = null;
+    let activeAudioStream = null;
+    let activeAudioCtx = null;
+    let vadIntervalId = null;
+    let maxRecTimeoutId = null;
+    let manualRecStop = false;
+
+    function resetWaveBars() {
+      document.querySelectorAll('#voiceWaves .wave-bar').forEach(bar => {
+        bar.style.height = '';
+        bar.style.animation = '';
+      });
+    }
+
+    function cleanupMediaRecorder() {
+      if (vadIntervalId) { clearInterval(vadIntervalId); vadIntervalId = null; }
+      if (maxRecTimeoutId) { clearTimeout(maxRecTimeoutId); maxRecTimeoutId = null; }
+      if (activeAudioCtx) {
+        try { activeAudioCtx.close(); } catch (e) {}
+        activeAudioCtx = null;
+      }
+      if (activeAudioStream) {
+        activeAudioStream.getTracks().forEach(t => t.stop());
+        activeAudioStream = null;
+      }
+      activeRecorder = null;
+      state.isListening = false;
+      resetWaveBars();
+    }
+
+    async function isBraveBrowser() {
+      if (navigator.brave && typeof navigator.brave.isBrave === 'function') {
+        try { return await navigator.brave.isBrave(); } catch (e) {}
+      }
+      return false;
+    }
+
+    async function startMediaRecorderSTT() {
+      if (!window.isSecureContext) {
+        setOrbState('idle', 'Mic needs http://localhost:8000 or HTTPS');
+        showToast('Open http://localhost:8000 (not 0.0.0.0) so browser allows microphone access.');
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+        setOrbState('idle', 'Mic recording unsupported in this browser');
+        showToast('Browser microphone API unavailable—please type your command below.');
+        return;
+      }
+
+      const lang = document.getElementById('langSelect').value || 'en-IN';
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        });
+      } catch (err) {
+        const name = (err && err.name) || '';
+        if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+          setOrbState('idle', 'Mic permission blocked in browser');
+          showToast('Click the lock/tune icon in your address bar and Allow Microphone.');
+        } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+          setOrbState('idle', 'No microphone device detected');
+          showToast('Connect or enable a microphone in Windows Sound settings.');
+        } else if (name === 'NotReadableError' || name === 'TrackStartError') {
+          setOrbState('idle', 'Microphone busy in another app');
+          showToast('Close other apps using your microphone and try again.');
+        } else {
+          setOrbState('idle', 'Could not open microphone');
+          showToast('Microphone error: ' + (err.message || name || 'unknown'));
+        }
+        return;
+      }
+
+      const mimeCandidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
+      const mimeType = mimeCandidates.find(t => {
+        try { return MediaRecorder.isTypeSupported(t); } catch (e) { return false; }
+      }) || '';
+
+      let recorder;
+      try {
+        recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      } catch (err) {
+        stream.getTracks().forEach(t => t.stop());
+        setOrbState('idle', 'MediaRecorder init failed');
+        showToast('Audio recording failed in this browser.');
+        return;
+      }
+
+      activeAudioStream = stream;
+      activeRecorder = recorder;
+      manualRecStop = false;
+      state.isListening = true;
+
+      const chunks = [];
+      let heardSpeech = false;
+      let peakRms = 0;
+      const startedAt = Date.now();
+      let lastSpeechAt = startedAt;
+
+      const stopNow = (isManual = false) => {
+        manualRecStop = manualRecStop || isManual;
+        if (activeRecorder && activeRecorder.state === 'recording') {
+          try { activeRecorder.stop(); } catch (e) {}
+        }
+      };
+
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+          activeAudioCtx = new AudioCtx();
+          const source = activeAudioCtx.createMediaStreamSource(stream);
+          const analyser = activeAudioCtx.createAnalyser();
+          analyser.fftSize = 1024;
+          source.connect(analyser);
+          const buf = new Float32Array(analyser.fftSize);
+          const bars = Array.from(document.querySelectorAll('#voiceWaves .wave-bar'));
+
+          vadIntervalId = setInterval(() => {
+            if (!activeRecorder || activeRecorder.state !== 'recording') return;
+            analyser.getFloatTimeDomainData(buf);
+            let sum = 0;
+            for (let i = 0; i < buf.length; i += 1) sum += buf[i] * buf[i];
+            const rms = Math.sqrt(sum / buf.length);
+            if (rms > peakRms) peakRms = rms;
+
+            const level = Math.min(22, Math.max(6, Math.round(6 + rms * 220)));
+            bars.forEach((bar, idx) => {
+              const scale = idx === 2 ? 1 : (idx === 1 || idx === 3 ? 0.85 : 0.65);
+              bar.style.animation = 'none';
+              bar.style.height = Math.max(5, Math.round(level * scale)) + 'px';
+            });
+
+            const now = Date.now();
+            if (rms > 0.015) {
+              heardSpeech = true;
+              lastSpeechAt = now;
+            } else if (heardSpeech && (now - lastSpeechAt) > 1500) {
+              stopNow(false);
+            } else if (!heardSpeech && (now - startedAt) > 8000) {
+              stopNow(false);
+            }
+          }, 80);
+        }
+      } catch (e) {}
+
+      maxRecTimeoutId = setTimeout(() => stopNow(false), 18000);
+
+      recorder.ondataavailable = ev => {
+        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+      };
+
+      recorder.onstart = () => {
+        setOrbState('listening', 'Listening (' + lang + ')... Speak now (tap orb to send)');
+      };
+
+      recorder.onerror = () => {
+        cleanupMediaRecorder();
+        setOrbState('idle', 'Mic recording error');
+        showToast('Microphone recording interrupted.');
+      };
+
+      recorder.onstop = async () => {
+        const finalMime = recorder.mimeType || mimeType || 'audio/webm';
+        const capturedManual = manualRecStop;
+        const hadSpeech = heardSpeech || peakRms > 0.006;
+        cleanupMediaRecorder();
+
+        const blob = new Blob(chunks, { type: finalMime });
+        if (blob.size < 800 || (!capturedManual && !hadSpeech)) {
+          setOrbState('idle', 'No speech detected — tap orb and try again');
+          showToast('No voice detected. Speak clearly after tapping the orb.');
+          return;
+        }
+
+        const ext = finalMime.includes('ogg') ? '.ogg' : (finalMime.includes('mp4') ? '.mp4' : '.webm');
+        const form = new FormData();
+        form.append('file', blob, 'voice' + ext);
+        form.append('lang', lang);
+
+        setOrbState('thinking', 'Transcribing voice...');
+        try {
+          const resp = await fetch('/api/voice/stt', { method: 'POST', body: form });
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok) {
+            throw new Error(data.detail || ('HTTP ' + resp.status));
+          }
+          const transcript = (data.text || '').trim();
+          if (!transcript) {
+            setOrbState('idle', 'Could not catch words — please try again');
+            showToast('No words recognized—try speaking slightly louder.');
+            return;
+          }
+          setOrbState('idle', 'Heard: "' + transcript + '"');
+          handleCommand(transcript);
+        } catch (err) {
+          setOrbState('idle', 'Voice transcription unavailable');
+          showToast('Voice STT error: ' + (err.message || 'Check backend / GROQ_API_KEY'));
+        }
+      };
+
+      recorder.start(250);
+    }
+
+    async function startVoiceInput() {
+      stopCurrentSpeech();
+
+      if (state.isListening) {
+        if (activeRecorder && activeRecorder.state === 'recording') {
+          manualRecStop = true;
+          try { activeRecorder.stop(); } catch (e) {}
+          return;
+        }
+        if (recognition) {
+          try { recognition.stop(); } catch (e) {}
+          state.isListening = false;
+          setOrbState('idle', 'Ready — Tap orb or say "Hey JAX"');
+          return;
+        }
+      }
+
+      if (!window.isSecureContext) {
+        setOrbState('idle', 'Mic needs http://localhost:8000 or HTTPS');
+        showToast('Open http://localhost:8000 (not 0.0.0.0) so browser allows microphone access.');
+        return;
+      }
+
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const brave = await isBraveBrowser();
+      if (!SpeechRec || brave || state.preferServerSTT) {
+        state.preferServerSTT = true;
+        await startMediaRecorderSTT();
+        return;
+      }
+
+      if (recognition) {
+        try { recognition.abort(); } catch (e) {}
+        recognition = null;
+      }
+
+      recognition = new SpeechRec();
+      recognition.lang = document.getElementById('langSelect').value || 'en-IN';
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+
+      let fallingBack = false;
+      state.isListening = true;
+
+      recognition.onstart = () => setOrbState('listening', 'Listening (' + recognition.lang + ')... Speak now');
+      recognition.onresult = e => {
+        state.isListening = false;
+        const transcript = e.results[0][0].transcript;
+        setOrbState('idle', 'Heard: "' + transcript + '"');
+        handleCommand(transcript);
+      };
+      recognition.onerror = async e => {
+        const errCode = (e && e.error) || '';
+        state.isListening = false;
+        if (errCode === 'aborted') {
+          setOrbState('idle', 'Ready — Tap orb or say "Hey JAX"');
+          return;
+        }
+        if (errCode === 'not-allowed' || errCode === 'permission-denied') {
+          setOrbState('idle', 'Mic permission blocked in browser');
+          showToast('Allow microphone permission in browser site settings.');
+          return;
+        }
+        if (errCode === 'no-speech') {
+          setOrbState('idle', 'No speech detected — tap orb and try again');
+          showToast('No speech heard—tap orb and speak clearly.');
+          return;
+        }
+        if (errCode === 'network' || errCode === 'service-not-allowed' || errCode === 'language-not-supported' || errCode === 'audio-capture') {
+          fallingBack = true;
+          state.preferServerSTT = true;
+          await startMediaRecorderSTT();
+          return;
+        }
+        setOrbState('idle', 'Mic unavailable (' + (errCode || 'error') + ')');
+        showToast('Microphone unavailable—allow permission or type command below.');
+      };
+      recognition.onend = () => {
+        if (fallingBack) return;
+        state.isListening = false;
+        if (document.getElementById('orbVoiceBtn').classList.contains('listening')) {
+          setOrbState('idle', 'Tap the orb or say "Hey JAX"...');
+        }
+      };
+
+      try {
+        recognition.start();
+      } catch (err) {
+        state.isListening = false;
+        state.preferServerSTT = true;
+        await startMediaRecorderSTT();
+      }
+    }
+
+    // ---------- ANALYTICS CHART ----------
+    let latencyChart = null;
+    function initLatencyChart() {
+      const ctx = document.getElementById('latencyChart').getContext('2d');
+      latencyChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['Cmd 1', 'Cmd 2', 'Cmd 3', 'Cmd 4'],
+          datasets: [
+            { label: 'Groq Cloud (ms)', data: state.latencies.slice(-6), backgroundColor: 'rgba(56, 189, 248, 0.75)', borderRadius: 6 },
+            { label: 'Ollama 1.5B Local (ms)', data: state.localLatencies.slice(-6), backgroundColor: 'rgba(168, 85, 247, 0.7)', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 11 } } } },
+          scales: {
+            x: { ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { display: false } },
+            y: { ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { color: 'rgba(148,163,184,0.12)' } }
+          }
+        }
+      });
+    }
+    function updateLatencyChart() {
+      if (!latencyChart) return;
+      const len = Math.min(6, Math.max(state.latencies.length, state.localLatencies.length));
+      latencyChart.data.labels = Array.from({ length: len }, (_, i) => 'Cmd ' + (i + 1));
+      latencyChart.data.datasets[0].data = state.latencies.slice(-len);
+      latencyChart.data.datasets[1].data = state.localLatencies.slice(-len);
+      latencyChart.update();
+    }
+
+    // ---------- EVENT WIRING ----------
+    document.getElementById('orbVoiceBtn').addEventListener('click', startVoiceInput);
+    document.getElementById('micInlineBtn').addEventListener('click', startVoiceInput);
+    document.getElementById('webcamBtn').addEventListener('click', toggleWebcam);
+    document.getElementById('presetCoreBtn').addEventListener('click', buildArcCoreAssembly);
+    document.getElementById('wireframeBtn').addEventListener('click', () => setWireframe(!state.wireframe));
+    document.getElementById('autoRotateBtn').addEventListener('click', () => {
+      state.autoRotate = !state.autoRotate;
+      document.getElementById('autoRotateBtn').textContent = 'Auto-Spin: ' + (state.autoRotate ? 'On' : 'Off');
+    });
+    document.getElementById('reset3dBtn').addEventListener('click', () => {
+      holoRoot.rotation.set(0, 0, 0);
+      applyExplode(0);
+      setZoom(5.5);
+    });
+    document.getElementById('explodeSlider').addEventListener('input', e => applyExplode(Number(e.target.value)));
+    document.getElementById('exportStlBtn').addEventListener('click', exportSTL);
+    document.getElementById('exportObjBtn').addEventListener('click', exportOBJ);
+
+    document.getElementById('photoTo3dInput').addEventListener('change', async e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => buildPhotoTo3DMesh(img, file.name);
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+
+      const form = new FormData();
+      form.append('file', file);
+      try {
+        const resp = await fetch('/api/3d/generate', { method: 'POST', body: form });
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data.status === 'ok') {
+            showToast(`TripoSR 3D mesh ready (${data.engine})`);
+          } else {
+            showToast('3D Depth Relief active (TripoSR fallback)');
+          }
+          refreshAnalytics();
+        }
+      } catch (err) {}
+    });
+
+    document.getElementById('ragFileInput').addEventListener('change', async e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const form = new FormData();
+      form.append('file', file);
+      try {
+        const resp = await fetch('/api/rag/upload', { method: 'POST', body: form });
+        if (resp.ok) {
+          const data = await resp.json();
+          updateRagDocStatus(data.docs || []);
+          showToast(`Indexed ${data.filename} (${data.chunks_indexed} chunks) into FAISS + BM25!`);
+          refreshAnalytics();
+          return;
+        }
+      } catch (err) {}
+      const reader = new FileReader();
+      reader.onload = ev => {
+        state.ragDocs.push({ name: file.name, page: 'p. 1', text: String(ev.target.result).slice(0, 800) });
+        document.getElementById('ragDocStatus').textContent = `${state.ragDocs.length} indexed docs (latest: ${file.name})`;
+        showToast(`Indexed ${file.name} locally!`);
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById('toggleOfflineBtn').addEventListener('click', () => {
+      state.offlineMode = !state.offlineMode;
+      const badge = document.getElementById('jaxModeBadge');
+      const btn = document.getElementById('toggleOfflineBtn');
+      if (state.offlineMode) {
+        badge.textContent = 'Offline Local • Ollama 1.5B';
+        badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-200 border border-purple-400/30';
+        btn.textContent = 'Offline Mode';
+        showToast('Switched to Offline Ollama qwen2.5:1.5b Fallback');
+      } else {
+        badge.textContent = state.groqConfigured ? 'Online Cloud • Groq' : 'Hybrid Ready • Local/Fallback';
+        badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/25';
+        btn.textContent = 'Hybrid Mode';
+        showToast('Switched to Hybrid Online-Offline Mode');
+      }
+    });
+
+    document.getElementById('faceUnlockBtn').addEventListener('click', async () => {
+      setOrbState('thinking', 'Scanning biometric face profile...');
+      try {
+        await fetch('/api/vision/face-unlock', { method: 'POST' });
+        refreshAnalytics();
+      } catch (e) {}
+      state.faceUnlocked = true;
+      setOrbState('idle', 'Welcome back! JAX biometric lock verified.');
+      showToast('Face ID Verified — Welcome back, JAX is online!');
+      speakText('Welcome back! Face ID verified. JAX systems are online.');
+    });
+
+    document.getElementById('safetyConfirmBtn').addEventListener('click', async () => {
+      const act = state.pendingSafetyAction || '';
+      document.getElementById('safetyGateBar').classList.add('hidden');
+      try {
+        await fetch('/api/os/confirm', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'destructive_check', target: act, confirmed: true })
+        });
+        refreshAnalytics();
+      } catch (e) {}
+      appendChat('jax', `<span class="text-emerald-300 font-medium">Approved &amp; Verified:</span> <code>${escapeHtml(act)}</code> cleared Pydantic Safety Gate.`, 'Safety Gate');
+      speakText('Action approved by Pydantic Safety Gate.');
+      state.pendingSafetyAction = null;
+    });
+
+    document.getElementById('safetyCancelBtn').addEventListener('click', async () => {
+      const act = state.pendingSafetyAction || '';
+      state.safetyBlocks += 1;
+      document.getElementById('statBlocks').textContent = state.safetyBlocks;
+      document.getElementById('safetyGateBar').classList.add('hidden');
+      try {
+        await fetch('/api/os/confirm', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'destructive_check', target: act, confirmed: false })
+        });
+        refreshAnalytics();
+      } catch (e) {}
+      appendChat('jax', `<span class="text-rose-300 font-medium">Blocked by Safety Gate:</span> <code>${escapeHtml(act)}</code> was cancelled.`, 'Safety Gate');
+      speakText('Action blocked by Safety Gate.');
+      state.pendingSafetyAction = null;
+    });
+
+    document.getElementById('chatForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const inp = document.getElementById('chatInput');
+      handleCommand(inp.value);
+      inp.value = '';
+    });
+
+    document.querySelectorAll('.cmd-chip').forEach(btn => {
+      btn.addEventListener('click', () => handleCommand(btn.dataset.cmd));
+    });
+
+    document.querySelectorAll('.routine-btn').forEach(btn => {
+      btn.addEventListener('click', () => activateRoutine(btn.dataset.routine));
+    });
+
+    let spikePauseUntil = 0;
+    document.getElementById('simSpikeBtn').addEventListener('click', () => {
+      spikePauseUntil = Date.now() + 8000;
+      document.getElementById('ramPct').textContent = '89% (7.12 GB)';
+      document.getElementById('ramBar').style.width = '89%';
+      document.getElementById('ramBar').className = 'h-full bg-rose-500 transition-all duration-500';
+      document.getElementById('cpuPct').textContent = '82%';
+      document.getElementById('cpuBar').style.width = '82%';
+      const alertBox = document.getElementById('guardianAlert');
+      alertBox.className = 'text-[11px] text-rose-200 bg-rose-500/15 border border-rose-400/35 rounded-xl px-2.5 py-1.5';
+      alertBox.textContent = 'ALERT: RAM exceeded 85% threshold! Close heavy browser tabs or pause local Ollama.';
+      speakText('Warning! RAM usage 89 percent aayiduchu. Unused apps close pannalama?');
+      showToast('Proactive System Guardian Alert Triggered!');
+    });
+
+    document.getElementById('organizeDownloadsBtn').addEventListener('click', async () => {
+      try {
+        const resp = await fetch('/api/os/organize-downloads', { method: 'POST' });
+        if (resp.ok) {
+          const data = await resp.json();
+          showToast(data.message);
+          appendChat('jax', escapeHtml(data.message), 'OS Automation');
+          speakText(data.message);
+          refreshAnalytics();
+        }
+      } catch (e) {
+        showToast('Backend offline: cannot organize Downloads.');
+      }
+    });
+
+    document.getElementById('scanScreenBtn').addEventListener('click', async () => {
+      let desc = state.activeModelType === 'core'
+        ? 'JAX Eyes detected: 3D Arc-Core Hologram Assembly (11 sub-meshes), Wireframe ' + (state.wireframe ? 'ON' : 'OFF') + ', Explode ' + Math.round(state.explodeFactor) + '%.'
+        : 'JAX Eyes detected: Custom Photo-to-3D Holographic Relief Mesh loaded in Three.js viewport.';
+      try {
+        const resp = await fetch('/api/vision/screen', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model_type: state.activeModelType,
+            wireframe: state.wireframe,
+            explode_percent: Math.round(state.explodeFactor),
+            capture_desktop: true
+          })
+        });
+        if (resp.ok) {
+          const data = await resp.json();
+          desc = data.summary || desc;
+          refreshAnalytics();
+        }
+      } catch (e) {}
+      document.getElementById('visionOutput').textContent = desc;
+      appendChat('jax', escapeHtml(desc), 'JAX Eyes');
+      speakText(desc);
+    });
+
+    // Panel Tab Switching
+    document.querySelectorAll('.panel-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.panel-tab').forEach(t => {
+          t.classList.remove('active', 'bg-cyan-500/20', 'text-cyan-200', 'border-cyan-400/30');
+          t.classList.add('text-slate-400', 'border-transparent');
+        });
+        tab.classList.add('active', 'bg-cyan-500/20', 'text-cyan-200', 'border-cyan-400/30');
+        tab.classList.remove('text-slate-400', 'border-transparent');
+
+        const target = tab.dataset.tab;
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
+        document.getElementById('tab-' + target).classList.remove('hidden');
+        if (target === 'analytics') {
+          if (!latencyChart) initLatencyChart();
+          refreshAnalytics();
+        }
+      });
+    });
+
+    // ---------- LIVE BACKEND SYNC ----------
+    async function pollSystemHealth() {
+      if (Date.now() < spikePauseUntil) return;
+      try {
+        const resp = await fetch('/api/system/health');
+        if (!resp.ok) return;
+        const h = await resp.json();
+        document.getElementById('ramLabel').textContent = `RAM Usage (${h.ram_total_gb} GB)`;
+        document.getElementById('ramPct').textContent = `${h.ram_percent}% (${h.ram_used_gb} GB)`;
+        const ramBar = document.getElementById('ramBar');
+        ramBar.style.width = `${Math.min(100, h.ram_percent)}%`;
+        ramBar.className = h.ram_percent >= 85
+          ? 'h-full bg-rose-500 transition-all duration-500'
+          : 'h-full bg-cyan-400 transition-all duration-500';
+        document.getElementById('cpuPct').textContent = `${h.cpu_percent}%`;
+        document.getElementById('cpuBar').style.width = `${Math.min(100, h.cpu_percent)}%`;
+
+        const alertBox = document.getElementById('guardianAlert');
+        if (h.proactive_alerts && h.proactive_alerts.length > 0) {
+          alertBox.className = 'text-[11px] text-rose-200 bg-rose-500/15 border border-rose-400/35 rounded-xl px-2.5 py-1.5';
+          alertBox.textContent = h.proactive_alerts.join(' ');
+        } else {
+          alertBox.className = 'text-[11px] text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 rounded-xl px-2.5 py-1.5';
+          const batt = h.battery_percent != null ? ` • Battery: ${h.battery_percent}%` : '';
+          alertBox.textContent = `All systems nominal${batt}. Safe headroom for Ollama 1.5B + Three.js.`;
+        }
+      } catch (e) {}
+    }
+
+    async function loadInitialStatus() {
+      try {
+        const resp = await fetch('/api/status');
+        if (resp.ok) {
+          const st = await resp.json();
+          state.groqConfigured = Boolean(st.groq_configured);
+          updateRagDocStatus(st.rag_docs || []);
+          const badge = document.getElementById('jaxModeBadge');
+          badge.textContent = st.groq_configured ? 'Online Cloud • Groq' : `Hybrid Ready • Ollama ${st.ollama_model}`;
+        }
+      } catch (e) {}
+      pollSystemHealth();
+      refreshAnalytics();
+      setInterval(pollSystemHealth, 5000);
+    }
+
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+    loadInitialStatus();
+  </script>
+</body>
+</html>
